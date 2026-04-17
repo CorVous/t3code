@@ -51,6 +51,8 @@ describe("normalizeModelSlug", () => {
     expect(normalizeModelSlug("gpt-5-codex")).toBe("gpt-5.4");
     expect(normalizeModelSlug("5.3")).toBe("gpt-5.3-codex");
     expect(normalizeModelSlug("sonnet", "claudeAgent")).toBe("claude-sonnet-4-6");
+    expect(normalizeModelSlug("opusplan", "claudeAgent")).toBe("claude-opusplan");
+    expect(normalizeModelSlug("opus-plan", "claudeAgent")).toBe("claude-opusplan");
   });
 
   it("returns null for empty or missing values", () => {
@@ -227,6 +229,19 @@ describe("resolveApiModelId", () => {
 
   it("returns the model as-is for Codex selections", () => {
     expect(resolveApiModelId({ provider: "codex", model: "gpt-5.4" })).toBe("gpt-5.4");
+  });
+
+  it("maps claude-opusplan to the CLI's bare `opusplan` identifier", () => {
+    expect(resolveApiModelId({ provider: "claudeAgent", model: "claude-opusplan" })).toBe(
+      "opusplan",
+    );
+    expect(
+      resolveApiModelId({
+        provider: "claudeAgent",
+        model: "claude-opusplan",
+        options: { contextWindow: "1m" },
+      }),
+    ).toBe("opusplan[1m]");
   });
 });
 

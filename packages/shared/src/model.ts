@@ -210,11 +210,16 @@ export function trimOrNull<T extends string>(value: T | null | undefined): T | n
 export function resolveApiModelId(modelSelection: ModelSelection): string {
   switch (modelSelection.provider) {
     case "claudeAgent": {
+      // Claude Code recognises `opusplan` as a routing alias (Opus in plan
+      // mode, Sonnet in execution). We store the canonical `claude-opusplan`
+      // slug internally but must pass the bare CLI form to the SDK.
+      const apiModel =
+        modelSelection.model === "claude-opusplan" ? "opusplan" : modelSelection.model;
       switch (modelSelection.options?.contextWindow) {
         case "1m":
-          return `${modelSelection.model}[1m]`;
+          return `${apiModel}[1m]`;
         default:
-          return modelSelection.model;
+          return apiModel;
       }
     }
     default: {
