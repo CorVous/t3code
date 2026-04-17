@@ -42,6 +42,7 @@ const DEFAULT_CLAUDE_MODEL_CAPABILITIES: ModelCapabilities = {
 
 const PROVIDER = "claudeAgent" as const;
 const MINIMUM_CLAUDE_OPUS_4_7_VERSION = "2.1.111";
+const OPUSPLAN_GATING_VERSION = MINIMUM_CLAUDE_OPUS_4_7_VERSION;
 const BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
   {
     slug: "claude-opus-4-7",
@@ -54,6 +55,28 @@ const BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
         { value: "high", label: "High" },
         { value: "xhigh", label: "Extra High", isDefault: true },
         { value: "max", label: "Max" },
+        { value: "ultrathink", label: "Ultrathink" },
+      ],
+      supportsFastMode: false,
+      supportsThinkingToggle: false,
+      contextWindowOptions: [
+        { value: "200k", label: "200k", isDefault: true },
+        { value: "1m", label: "1M" },
+      ],
+      promptInjectedEffortLevels: ["ultrathink"],
+    } satisfies ModelCapabilities,
+  },
+  {
+    slug: "claude-opusplan",
+    name: "Claude Opus Plan",
+    isCustom: false,
+    // Opus Plan routes to Opus while in plan mode and Sonnet during execution.
+    // Capabilities are the intersection that is safe for both underlying models.
+    capabilities: {
+      reasoningEffortLevels: [
+        { value: "low", label: "Low" },
+        { value: "medium", label: "Medium" },
+        { value: "high", label: "High", isDefault: true },
         { value: "ultrathink", label: "Ultrathink" },
       ],
       supportsFastMode: false,
@@ -124,13 +147,26 @@ function supportsClaudeOpus47(version: string | null | undefined): boolean {
   return version ? compareCliVersions(version, MINIMUM_CLAUDE_OPUS_4_7_VERSION) >= 0 : false;
 }
 
+function supportsClaudeOpusplan(version: string | null | undefined): boolean {
+  return version ? compareCliVersions(version, OPUSPLAN_GATING_VERSION) >= 0 : false;
+}
+
+const VERSION_GATED_SLUGS: ReadonlyArray<{
+  readonly slug: string;
+  readonly isSupported: (version: string | null | undefined) => boolean;
+}> = [
+  { slug: "claude-opus-4-7", isSupported: supportsClaudeOpus47 },
+  { slug: "claude-opusplan", isSupported: supportsClaudeOpusplan },
+];
+
 function getBuiltInClaudeModelsForVersion(
   version: string | null | undefined,
 ): ReadonlyArray<ServerProviderModel> {
-  if (supportsClaudeOpus47(version)) {
-    return BUILT_IN_MODELS;
-  }
-  return BUILT_IN_MODELS.filter((model) => model.slug !== "claude-opus-4-7");
+  const disallowed = new Set(
+    VERSION_GATED_SLUGS.filter((gate) => !gate.isSupported(version)).map((gate) => gate.slug),
+  );
+  if (disallowed.size === 0) return BUILT_IN_MODELS;
+  return BUILT_IN_MODELS.filter((model) => !disallowed.has(model.slug));
 }
 
 function formatClaudeOpus47UpgradeMessage(version: string | null): string {
